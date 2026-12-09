@@ -1,0 +1,149 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <title>Minesweeper</title>
+    <style>
+        body { font-family: Arial, sans-serif; display: flex; flex-direction: column; align-items: center; background: #222; color: white; }
+        .controls { margin: 15px; display: flex; gap: 20px; align-items: center; }
+        #board { display: grid; grid-template-columns: repeat(10, 35px); gap: 2px; background: #555; padding: 5px; border-radius: 5px; }
+        .cell { width: 35px; height: 35px; background: #888; display: flex; align-items: center; justify-content: center; font-weight: bold; font-size: 18px; cursor: pointer; user-select: none; }
+        .cell:hover { background: #999; }
+        .cell.revealed { background: #ddd; color: #333; cursor: default; }
+        .cell.mine { background: #e74c3c; }
+        .cell.flagged { background: #f1c40f; color: #000; }
+        button { padding: 8px 16px; font-size: 16px; cursor: pointer; border: none; border-radius: 4px; background: #2ecc71; color: white; }
+    </style>
+</head>
+<body>
+    <h1>Minesweeper</h1>
+    <div class="controls">
+        <span>Mines: <strong id="mine-count">15</strong></span>
+        <button onclick="initGame()">Restart</button>
+    </div>
+    <div id="board"></div>
+
+    <script>
+        const ROWS = 10, COLS = 10, MINES = 15;
+        let grid = [], gameOver = false, firstClick = true, flags = 0;
+
+        function initGame() {
+            const boardEl = document.getElementById('board');
+            boardEl.innerHTML = '';
+            grid = [];
+            gameOver = false;
+            firstClick = true;
+            flags = 0;
+            document.getElementById('mine-count').innerText = MINES;
+
+            for (let r = 0; r < ROWS; r++) {
+                let row = [];
+                for (let c = 0; c < COLS; c++) {
+                    const cellEl = document.createElement('div');
+                    cellEl.classList.add('cell');
+                    cellEl.addEventListener('click', () => handleLeftClick(r, c));
+                    cellEl.addEventListener('contextmenu', (e) => {
+                        e.preventDefault();
+                        handleRightClick(r, c);
+                    });
+                    boardEl.appendChild(cellEl);
+                    row.push({ r, c, isMine: false, revealed: false, flagged: false, count: 0, el: cellEl });
+                }
+                grid.push(row);
+            }
+        }
+
+        function placeMines(excludeR, excludeC) {
+            let placed = 0;
+            while (placed < MINES) {
+                let r = Math.floor(Math.random() * ROWS);
+                let c = Math.floor(Math.random() * COLS);
+                if (!grid[r][c].isMine && !(r === excludeR && c === excludeC)) {
+                    grid[r][c].isMine = true;
+                    placed++;
+                }
+            }
+            // Calculate adjacent mine counts
+            for (let r = 0; r < ROWS; r++) {
+                for (let c = 0; c < COLS; c++) {
+                    if (!grid[r][c].isMine) {
+                        grid[r][c].count = getNeighbors(r, c).filter(n => n.isMine).length;
+                    }
+                }
+            }
+        }
+
+        function getNeighbors(r, c) {
+            let neighbors = [];
+            for (let dr = -1; dr <= 1; dr++) {
+                for (let dc = -1; dc <= 1; dc++) {
+                    if (dr === 0 && dc === 0) continue;
+                    let nr = r + dr, nc = c + dc;
+                    if (nr >= 0 && nr < ROWS && nc >= 0 && nc < COLS) neighbors.push(grid[nr][nc]);
+                }
+            }
+            return neighbors;
+        }
+
+        function handleLeftClick(r, c) {
+            if (gameOver || grid[r][c].flagged || grid[r][c].revealed) return;
+            if (firstClick) {
+                placeMines(r, c);
+                firstClick = false;
+            }
+            revealCell(r, c);
+            checkWin();
+        }
+
+        function handleRightClick(r, c) {
+            if (gameOver || grid[r][c].revealed) return;
+            let cell = grid[r][c];
+            cell.flagged = !cell.flagged;
+            cell.el.classList.toggle('flagged');
+            cell.el.innerText = cell.flagged ? '🚩' : '';
+            flags += cell.flagged ? 1 : -1;
+            document.getElementById('mine-count').innerText = MINES - flags;
+        }
+
+        function revealCell(r, c) {
+            let cell = grid[r][c];
+            if (cell.revealed || cell.flagged) return;
+            cell.revealed = true;
+            cell.el.classList.add('revealed');
+
+            if (cell.isMine) {
+                cell.el.classList.add('mine');
+                cell.el.innerText = '💣';
+                endGame(false);
+                return;
+            }
+            if (cell.count > 0) {
+                cell.el.innerText = cell.count;
+            } else {
+                getNeighbors(r, c).forEach(n => revealCell(n.r, n.c));
+            }
+        }
+
+        function checkWin() {
+            let unrevealedSafe = 0;
+            grid.forEach(row => row.forEach(cell => {
+                if (!cell.isMine && !cell.revealed) unrevealedSafe++;
+            }));
+            if (unrevealedSafe === 0 && !gameOver) endGame(true);
+        }
+
+        function endGame(won) {
+            gameOver = true;
+            grid.forEach(row => row.forEach(cell => {
+                if (cell.isMine) {
+                    cell.el.classList.add('revealed', 'mine');
+                    cell.el.innerText = '💣';
+                }
+            }));
+            setTimeout(() => alert(won ? "🎉 You Win!" : "💥 Game Over!"), 100);
+        }
+
+        initGame();
+    </script>
+</body>
+</html>
